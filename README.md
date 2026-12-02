@@ -35,6 +35,25 @@ verify(gold, answer)
 # >>> True
 ```
 
+### Grading model outputs (rewards and evals)
+By default, `parse` is format agnostic: if a response has no anchor (`\boxed{}`, "final answer is", "answer:"),
+it falls back to the last LaTeX expression or number anywhere in the text. For a model output used as a reward,
+that fallback can give full credit to a response that only restates the problem: `Simplify $\sqrt{242}$.` is
+parsed as `\sqrt{242}`, which equals the gold `11\sqrt{2}`. On MATH-500 this holds for 32 of the 500 problems.
+Parse model outputs with `ANCHORED_EXTRACTION_CONFIG`, which only reads anchored answers:
+
+```python
+from math_verify import ANCHORED_EXTRACTION_CONFIG, parse, verify
+
+gold = parse("$11\\sqrt{2}$")
+verify(gold, parse("Simplify $\\sqrt{242}$.", extraction_config=ANCHORED_EXTRACTION_CONFIG))
+# >>> False
+verify(gold, parse("... so the answer is $\\boxed{11\\sqrt{2}}$.", extraction_config=ANCHORED_EXTRACTION_CONFIG))
+# >>> True
+```
+
+Ask the model for a marked final answer (for example "put your final answer in \boxed{}") when you use it.
+
 ## Extraction Targets
 The parser supports three main extraction targets:
 
