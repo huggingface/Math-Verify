@@ -22,7 +22,8 @@ def math_metric(
     Known issues:
     - If the task is to simplify an expression, the metric might overestimate the accuracy. This is because if the model doesn't output any anchor for the extraction (e.g final answer is..),
         it's possible that the the extracted prediction will be the expression to simplify. Because we do simplifications ourselves, it can thus happen that sympy will correctly simplify the expression,
-        thus it will match gold, despite model not doing anything. PRs to fix this are welcome.
+        thus it will match gold, despite model not doing anything. To avoid this, pass
+        pred_extraction_target=ANCHORED_EXTRACTION_CONFIG (from math_verify.parser), which only reads anchored answers.
 
     Args:
         language: Language

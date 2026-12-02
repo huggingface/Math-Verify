@@ -109,6 +109,15 @@ class StringExtractionConfig:
 
 ExtractionTarget = LatexExtractionConfig | ExprExtractionConfig | StringExtractionConfig
 
+# Extraction for model outputs used as a reward or a score. Only answers marked by an anchor are read:
+# \boxed{...}, "final answer is ...", or "answer: ...". With the default config, a response without an anchor is
+# graded on the last expression or number anywhere in it, so a response that only restates the problem
+# ("Simplify $\sqrt{242}$.") is parsed as that expression and verifies against the simplified gold (11\sqrt{2}).
+ANCHORED_EXTRACTION_CONFIG: tuple[ExtractionTarget, ...] = (
+    LatexExtractionConfig(try_extract_without_anchor=False),
+    ExprExtractionConfig(try_extract_without_anchor=False),
+)
+
 
 @lru_cache(maxsize=10)
 def lazy_string_regex(
@@ -666,6 +675,9 @@ def parse(
         pred (str): The prediction string to parse.
         extraction_config (Sequence[ExtractionTarget], optional): Configuration for what types of expressions
             to extract and how to extract them. Defaults to [LatexExtractionConfig(), ExprExtractionConfig()].
+            The default also reads unanchored expressions (the last one anywhere in the text), which can grade a
+            response that only restates the problem as correct. When parsing model outputs for a reward or a
+            score, pass ANCHORED_EXTRACTION_CONFIG instead.
         fallback_mode (Literal["no_fallback", "first_match"], optional): How to handle extraction failures. Defaults to "first_match".
             - "no_fallback": Return only successfully parsed expressions
             - "first_match": Include the first string match even if parsing failed
