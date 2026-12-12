@@ -440,7 +440,12 @@ def extract_expr(match: re.Match) -> tuple[str | sympy.Expr | None, str]:
     if expr:
         try:
             return (
-                parse_expr_cached(expr.replace("\n", " ").replace("^", "**")),
+                parse_expr_cached(
+                    expr.replace("\n", " ")
+                    .replace("^", "**")
+                    .replace("×", "*")
+                    .replace("÷", "/")
+                ),
                 expr,
             )
         except Exception:
