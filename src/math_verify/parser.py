@@ -138,7 +138,7 @@ def lazy_string_regex(
 
     # To allow stuff like "final answer is to your question"
     final_answer_prefixed_just_is = (
-        rf"(?i:final answer.{{0,100}}?)\s+is\:?\s*{string_keys}"
+        rf"(?i:final answer.{{0,100}}?)\s+is\:?\s*{string_keys}(?!\w)"
     )
     regexes.extend(
         [

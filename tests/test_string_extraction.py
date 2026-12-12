@@ -12,6 +12,15 @@ from math_verify import StringExtractionConfig, parse
         ("The answer is A.", ["a", "A"], StringExtractionConfig(lowercase=True)),
         # Test with different string options
         ("Final answer is B", ["b", "B"], StringExtractionConfig()),
+        # Final answers must match complete choices, including overlapping keys.
+        ("Final answer is Berlin", [], StringExtractionConfig()),
+        ("Final answer is A2", [], StringExtractionConfig()),
+        (
+            "Final answer is AB.",
+            ["ab", "AB"],
+            StringExtractionConfig(strings=("A", "AB")),
+        ),
+        ("Final answer is B)", ["b", "B"], StringExtractionConfig()),
         # Test no match
         ("No valid answer here", [], StringExtractionConfig()),
         # Test start regex
