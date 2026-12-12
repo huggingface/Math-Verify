@@ -58,6 +58,12 @@ def compare_strings(
 @pytest.mark.parametrize(
     "gold,pred,expected",
     [
+        # Unicode operators must not fall back to just one operand.
+        ("12", "The answer is 3 × 4", 1),
+        ("4", "The answer is 3 × 4", 0),
+        ("3", "Final answer is 12÷4", 1),
+        ("12", "Final answer is 12÷4", 0),
+        ("18", "2×3^2", 1),
         # Test negative numbers
         ("-5", "-5", 1),
         # Test for thousands separator
