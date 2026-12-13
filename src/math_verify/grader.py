@@ -60,6 +60,7 @@ from sympy.core.function import UndefinedFunction
 from sympy.core.relational import Relational
 
 from math_verify.errors import TimeoutException
+from math_verify.modular_eq import modular_symbolic_eq
 from math_verify.utils import timeout
 
 logger = logging.getLogger(__name__)
@@ -193,6 +194,10 @@ def sympy_symbolic_eq(a: Basic | MatrixBase, b: Basic | MatrixBase) -> bool:
     Returns:
         True if expressions are symbolically equal, False otherwise
     """
+    mod_eq = modular_symbolic_eq(a, b)
+    if mod_eq is not None:
+        return mod_eq
+
     try:
         a_b_diff = simplify((a - b))  # type: ignore
         if isinstance(a_b_diff, MatrixBase) and a_b_diff.is_zero_matrix:
