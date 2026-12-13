@@ -636,10 +636,21 @@ def sympy_expr_eq(
         try:
             gold_variables = gold.free_symbols
             pred_variables = pred.free_symbols
-            if len(gold_variables) == len(pred_variables):
-                pred = pred.subs(
-                    list(zip(pred_variables, gold_variables, strict=True))
+            if gold_variables != pred_variables and len(gold_variables) == len(
+                pred_variables
+            ):
+                # Sets have no positional order. Rename in one step so x -> y
+                # and y -> z cannot turn both variables into z.
+                replacements = zip(
+                    sorted(pred_variables, key=default_sort_key),
+                    sorted(gold_variables, key=default_sort_key),
+                    strict=True,
                 )
+                if any(isinstance(v, MatrixExpr) for v in pred_variables):
+                    # subs(simultaneous=True) uses scalar placeholders.
+                    pred = pred.xreplace(dict(replacements))
+                else:
+                    pred = pred.subs(list(replacements), simultaneous=True)
         except Exception:
             pass
 
@@ -783,7 +794,8 @@ def verify(
             - If you know the evaluated expressions will be small, you should increase this. See: https://docs.sympy.org/latest/modules/evalf.html
         strict: Whether to enforce strict comparison mode. Defaults to True.
             - In strict mode: Variables matter and sets are not comparable with tuples
-            - In non-strict mode: Variables are matched by position and sets can be compared with tuples
+            - In non-strict mode: Variables are matched by position in SymPy's default
+              sort order and sets can be compared with tuples.
         timeout_seconds: Maximum time in seconds to spend on any single comparison operation.
             Defaults to 5 seconds. Any timeout seconds > 0 or not None will result in the function to raise a ValueError if it's called in a threaded environment.
         allow_set_relation_comp: Whether to allow set - relation (e.g 1 < x < 2 and (1, 2)) comparison. Defaults to False.
