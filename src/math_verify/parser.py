@@ -170,28 +170,26 @@ def lazy_string_regex(
 def lazy_expr_regex(
     expr_config: ExprExtractionConfig,
 ) -> list[tuple[re.Pattern[str], int]]:
-    # Basic number patterns (no LaTeX)
+    # Plain numbers and expressions accept both ASCII hyphen-minus and U+2212.
     number_re = (
         # Format 1: Numbers with thousand separators (e.g., "1,234.56" or "1 234.56")
         r"(?<!\d)(?:"
-        r"(?P<integer1>-?[1-9]\d{0,2}(?:[ ,]\d{3})+)(?P<decimal1>\.\d+)?|"
+        r"(?P<integer1>[-−]?[1-9]\d{0,2}(?:[ ,]\d{3})+)(?P<decimal1>\.\d+)?|"
         # Format 2: Simple numbers with decimal point or comma (e.g., "123.45" or "123,45")
-        r"(?P<integer2>-?\d+)(?P<decimal2>[.,]\d+)|"
+        r"(?P<integer2>[-−]?\d+)(?P<decimal2>[.,]\d+)|"
         # Format 3: Decimal part only (e.g., ".123")
         r"(?P<decimal3>\.\d+)|"
         # Format 4: Integer only (e.g., "123")
-        r"(?P<integer3>-?\d+)"
+        r"(?P<integer3>[-−]?\d+)"
         r")(?P<percent>\s*(?:%|[Pp]ercent|\s*[Pp]ercentage|\s*[Pp]ct))?"
     )
 
     # Expressions such as 1/2
-    operators = [r"\+", r"\-", r"\*", r"\×", r"\/", r"\^", r"\(", r"\)", r"\÷"]
+    operators = [r"\+", r"\-", "−", r"\*", r"\×", r"\/", r"\^", r"\(", r"\)", r"\÷"]
     operators_re = "".join(operators)
     all_expr_chars = r"[\d\.\s" + operators_re + r"]"
     # Expression should have at minimum at least one operator and must start with a digit
-    expr_re = (
-        rf"(?P<expr>-?\(?-?\d{all_expr_chars}*[{operators_re}]{all_expr_chars}+\)?)"
-    )
+    expr_re = rf"(?P<expr>[-−]?\(?[-−]?\d{all_expr_chars}*[{operators_re}]{all_expr_chars}+\)?)"
 
     # Punctuation regexes
     full_stop_re = r"\."
@@ -423,7 +421,7 @@ def extract_expr(match: re.Match) -> tuple[str | sympy.Expr | None, str]:
 
     if integer or decimal:
         # This makes sure we can convert numbers like 0001 to 1. Do note that this can convert 0 to '', so we assume an empty string was 0 and convert it back afterwards.
-        integer = integer.translate(str.maketrans("", "", ", ")).lstrip("0")
+        integer = integer.translate(str.maketrans("−", "-", ", ")).lstrip("0")
         if len(integer) == 0:
             integer = "0"
 
@@ -435,14 +433,11 @@ def extract_expr(match: re.Match) -> tuple[str | sympy.Expr | None, str]:
             number = convert_to_pct(number)
         return number, number_str
 
-    # Otherwise just return the expression
-    # Remove new lines and spaces
+    # Normalize only the SymPy input, keeping the original expression as fallback.
     if expr:
         try:
-            return (
-                parse_expr_cached(expr.replace("\n", " ").replace("^", "**")),
-                expr,
-            )
+            normalized = expr.replace("−", "-").replace("\n", " ").replace("^", "**")
+            return parse_expr_cached(normalized), expr
         except Exception:
             pass
     return None, expr

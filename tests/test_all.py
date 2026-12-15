@@ -60,6 +60,15 @@ def compare_strings(
     [
         # Test negative numbers
         ("-5", "-5", 1),
+        # U+2212 is a minus sign, both in signed numbers and in expressions.
+        ("-42", "The answer is −42", 1),
+        ("-3.5", "−3.5", 1),
+        ("-1234", "−1,234", 1),
+        ("32", "42 − 10", 1),
+        ("10", "42 − 10", 0),
+        ("3", "−2 + 5", 1),
+        ("5", "−2 + 5", 0),
+        ("-8", "(−2) * 4", 1),
         # Test for thousands separator
         ("7425000", "7,425,000", 1),
         ("1000", "1 000", 1),
@@ -91,6 +100,12 @@ def compare_strings(
 )
 def test_number_extraction(gold, pred, expected):
     assert compare_strings(gold, pred, match_types=["expr"]) == expected
+
+
+def test_unicode_minus_expression_fallback():
+    value, fallback = parse("42 − 10")
+    assert value.doit() == 32
+    assert fallback == "42 − 10"
 
 
 @pytest.mark.parametrize(
