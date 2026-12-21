@@ -178,7 +178,7 @@ def lazy_expr_regex(
         # Format 2: Simple numbers with decimal point or comma (e.g., "123.45" or "123,45")
         r"(?P<integer2>-?\d+)(?P<decimal2>[.,]\d+)|"
         # Format 3: Decimal part only (e.g., ".123")
-        r"(?P<decimal3>\.\d+)|"
+        r"(?P<sign>[+-]?)(?P<decimal3>\.\d+)|"
         # Format 4: Integer only (e.g., "123")
         r"(?P<integer3>-?\d+)"
         r")(?P<percent>\s*(?:%|[Pp]ercent|\s*[Pp]ercentage|\s*[Pp]ct))?"
@@ -425,7 +425,7 @@ def extract_expr(match: re.Match) -> tuple[str | sympy.Expr | None, str]:
         # This makes sure we can convert numbers like 0001 to 1. Do note that this can convert 0 to '', so we assume an empty string was 0 and convert it back afterwards.
         integer = integer.translate(str.maketrans("", "", ", ")).lstrip("0")
         if len(integer) == 0:
-            integer = "0"
+            integer = "-0" if groups.get("sign") == "-" else "0"
 
         decimal = decimal.replace(",", ".")
         number_str = f"{integer}{decimal}"

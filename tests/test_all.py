@@ -72,6 +72,10 @@ def compare_strings(
         ("2.74", "Soucis : 2,74 $ a..", 1),
         # Test no decimal separator
         ("0.4", ".4", 1),
+        ("-0.25", "Final answer is -.25", 1),
+        ("0.25", "+.25", 1),
+        ("3", "Started at 3. Final answer is -.25", 0),
+        ("-0.0025", "-.25%", 1),
         # Test decimals
         ("1000.99", "1,000.99", 1),
         ("1000.99", "1,000.99", 1),
