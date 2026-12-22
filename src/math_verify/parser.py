@@ -170,15 +170,18 @@ def lazy_string_regex(
 def lazy_expr_regex(
     expr_config: ExprExtractionConfig,
 ) -> list[tuple[re.Pattern[str], int]]:
-    # Basic number patterns (no LaTeX)
+    # Accept a leading plus on expressions too, so +1/2 is not read as 1.
+    leading_plus = r"(?:\+(?=\.?\d))?"
     number_re = (
+        # Don't turn an unsupported signed answer like +1.25e-3 into 1.25.
+        r"(?<!\d)(?!(?:\+[\d.,]+|-\.\d+)[eE][+-]?\d)"
+        rf"{leading_plus}(?:"
         # Format 1: Numbers with thousand separators (e.g., "1,234.56" or "1 234.56")
-        r"(?<!\d)(?:"
         r"(?P<integer1>-?[1-9]\d{0,2}(?:[ ,]\d{3})+)(?P<decimal1>\.\d+)?|"
         # Format 2: Simple numbers with decimal point or comma (e.g., "123.45" or "123,45")
         r"(?P<integer2>-?\d+)(?P<decimal2>[.,]\d+)|"
         # Format 3: Decimal part only (e.g., ".123")
-        r"(?P<decimal3>\.\d+)|"
+        r"(?P<minus>-?)(?P<decimal3>\.\d+)|"
         # Format 4: Integer only (e.g., "123")
         r"(?P<integer3>-?\d+)"
         r")(?P<percent>\s*(?:%|[Pp]ercent|\s*[Pp]ercentage|\s*[Pp]ct))?"
@@ -188,9 +191,9 @@ def lazy_expr_regex(
     operators = [r"\+", r"\-", r"\*", r"\×", r"\/", r"\^", r"\(", r"\)", r"\÷"]
     operators_re = "".join(operators)
     all_expr_chars = r"[\d\.\s" + operators_re + r"]"
-    # Expression should have at minimum at least one operator and must start with a digit
+    # An expression must include an operator and start with a number.
     expr_re = (
-        rf"(?P<expr>-?\(?-?\d{all_expr_chars}*[{operators_re}]{all_expr_chars}+\)?)"
+        rf"{leading_plus}(?P<expr>-?\(?-?\.?\d{all_expr_chars}*[{operators_re}]{all_expr_chars}+\)?)"
     )
 
     # Punctuation regexes
@@ -425,7 +428,7 @@ def extract_expr(match: re.Match) -> tuple[str | sympy.Expr | None, str]:
         # This makes sure we can convert numbers like 0001 to 1. Do note that this can convert 0 to '', so we assume an empty string was 0 and convert it back afterwards.
         integer = integer.translate(str.maketrans("", "", ", ")).lstrip("0")
         if len(integer) == 0:
-            integer = "0"
+            integer = "-0" if groups.get("minus") else "0"
 
         decimal = decimal.replace(",", ".")
         number_str = f"{integer}{decimal}"
