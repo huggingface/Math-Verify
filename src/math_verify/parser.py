@@ -220,6 +220,10 @@ def lazy_expr_regex(
     regexes.append((final_answer_prefixed_re, 0))
     regexes.append((final_answer_prefixed_just_is, 50))
 
+    # GSM8K solutions can mention "answer" next to an intermediate result.
+    # Only promote a numeric answer on the final #### line.
+    regexes.append((rf"(?m:^####[ \t]+){number_re}\s*\Z", 50))
+
     answer_prefix_re = r"(?i:answer)"
 
     # Match after the last equals with answer word - require the number pattern,

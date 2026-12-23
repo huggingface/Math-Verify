@@ -1,7 +1,21 @@
 import sympy
 from latex2sympy2_extended import NormalizationConfig
 
-from math_verify.parser import LatexExtractionConfig, parse
+from math_verify import ExprExtractionConfig, LatexExtractionConfig, parse, verify
+
+
+def test_gsm8k_final_number_takes_precedence_over_working():
+    working = "Multiply the answer by 100 = 20%."
+    assert not verify(parse("20"), parse(working + "\n#### 21"))
+    assert verify(parse("4"), parse("Divide the answer of 28 days by 7.\n#### 4"))
+
+
+def test_gsm8k_marker_is_an_explicit_anchor():
+    config = [ExprExtractionConfig(try_extract_without_anchor=False)]
+    assert parse("Earlier: 2\n#### -1,234.5  \n", config)[0] == sympy.Float("-1234.5")
+    assert parse("#### 3\nMore work follows.", config) == []
+    assert parse("#### 3/4", config) == []
+    assert parse("Inline #### 3", config) == []
 
 
 def test_boxed_match_priority():
@@ -30,6 +44,10 @@ def test_boxed_match_priority():
         extraction_mode="first_match",
     )
     assert x[0] == sympy.Integer(9999)
+
+    # An explicitly preferred box still wins over a trailing GSM8K answer.
+    config = [LatexExtractionConfig(boxed_match_priority=0), ExprExtractionConfig()]
+    assert parse("\\boxed{2}\n#### 3", config)[0] == sympy.Integer(2)
 
 
 def test_normalization_config():
