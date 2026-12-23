@@ -654,7 +654,7 @@ def parse(
     ],
     fallback_mode: Literal["no_fallback", "first_match"] = "first_match",
     extraction_mode: Literal["first_match", "any_match"] = "any_match",
-    parsing_timeout: int = 5,
+    parsing_timeout: int | None = 5,
     raise_on_error: bool = False,
 ):
     """Extracts and parses mathematical expressions from a prediction string.
@@ -672,7 +672,8 @@ def parse(
         extraction_mode (Literal["first_match", "any_match"], optional): Strategy for extracting matches. Defaults to "any_match".
             - "first_match": Stop after finding the first match
             - "any_match": Try to extract all possible matches, stops after first sucesful parsing attempt
-        parsing_timeout (int, optional): Maximum time in seconds to spend parsing each expression. Defaults to 3. Any timeout seconds > 0 or not None will result in the function to raise a ValueError if it's called in a threaded environment.
+        parsing_timeout (int | None, optional): Maximum time in seconds to spend parsing each expression. Defaults to 5.
+            On POSIX, a positive timeout requires the main thread. Set to None or a non-positive value to disable the built-in timeout.
         raise_on_error (bool, optional): Whether to raise an exception if an error occurs during parsing or return an empty list. Defaults to False.
 
     Returns:

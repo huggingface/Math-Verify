@@ -176,6 +176,43 @@ Answer Extraction -> Expression Common Representation Conversion (SymPy) -> Gold
 
 ## FAQ
 
+### How can I grade answers from threaded or asynchronous workers?
+
+On POSIX, the built-in timeouts use `signal.alarm`, which requires the main thread of a process.
+Calling `parse` or `verify` from a worker thread with a positive timeout raises a `ValueError`.
+Use `parse(..., parsing_timeout=None)` and `verify(..., timeout_seconds=None)` only if your caller supplies its own interruption mechanism.
+A timeout on a thread future alone does not stop a running symbolic computation.
+
+To preserve the built-in timeouts while keeping an asyncio event loop responsive, run the whole
+parse-and-verify operation in a process worker. On POSIX systems, for example:
+
+```python
+import asyncio
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor
+from math_verify import parse, verify
+
+def grade(gold, answer):
+    return verify(parse(gold, parsing_timeout=5),
+                  parse(answer, parsing_timeout=5), timeout_seconds=5)
+
+async def main():
+    with ProcessPoolExecutor(
+        max_workers=2, mp_context=multiprocessing.get_context("spawn")
+    ) as pool:
+        loop = asyncio.get_running_loop()
+        result = await loop.run_in_executor(pool, grade, "1/2", "0.5")
+        print(result)
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+Keep the scoring function at module scope so the worker can import it under the spawn start method.
+The parsing and comparison timeouts are per operation. If the application needs a hard deadline
+for an entire reward job, including work that cannot be promptly interrupted by a Python signal,
+it must supervise and terminate the worker process.
+
 ### Why is verify function not symmetric?
 
 The verify funciton, doesn't have symmetric behavior in two cases:
