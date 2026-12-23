@@ -209,9 +209,10 @@ if __name__ == "__main__":
 ```
 
 Keep the scoring function at module scope so the worker can import it under the spawn start method.
-The parsing and comparison timeouts are per operation. If the application needs a hard deadline
-for an entire reward job, including work that cannot be promptly interrupted by a Python signal,
-it must supervise and terminate the worker process.
+Each parse timeout covers extraction and parsing of matches from one input, after preparing the
+extraction regexes. Each verification timeout covers one gold/prediction comparison. If the
+application needs a hard deadline for an entire reward job, including work that cannot be promptly
+interrupted by a Python signal, it must supervise and terminate the worker process.
 
 ### Why is verify function not symmetric?
 
