@@ -15,7 +15,9 @@ def parse_args():
 def load_csv_data(csv_path: str) -> pd.DataFrame:
     """Load and validate CSV data."""
     try:
-        df = pd.read_csv(csv_path)
+        # Keep answers as text: a numeric-only column would otherwise be
+        # inferred as numbers, which the parser cannot extract from.
+        df = pd.read_csv(csv_path, dtype={"answer": str, "gold": str})
         required_columns = ['answer', 'gold']
         if not all(col in df.columns for col in required_columns):
             raise ValueError(f"CSV must contain columns: {required_columns}")
