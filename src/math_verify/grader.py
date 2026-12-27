@@ -176,7 +176,22 @@ def sympy_numeric_eq(
 
     else:
         try:
-            return (a - b).evalf(chop=True, n=numeric_precision) == 0  # type: ignore
+            diff_val = (a - b).evalf(chop=True, n=numeric_precision)  # type: ignore
+            if diff_val == 0:
+                # Guard against `chop=True` zeroing out tiny distinct non-zero numbers
+                # (e.g., 1/2**99 vs 1/2**98 or 1/2004! vs 1/2006!).
+                a_val = a.evalf(n=numeric_precision)
+                b_val = b.evalf(n=numeric_precision)
+                if a_val.is_number and b_val.is_number:
+                    if a_val == 0 and b_val == 0:
+                        return True
+                    if a_val == 0 or b_val == 0:
+                        return False
+                    rel_diff = ((a_val - b_val) / b_val).evalf(
+                        chop=True, n=numeric_precision
+                    )
+                    return rel_diff == 0
+                return True
         except Exception:
             pass
 
