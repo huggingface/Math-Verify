@@ -461,6 +461,20 @@ def get_last_eq(latex: str):
     return latex
 
 
+QED_SYMBOLS = frozenset(
+    {
+        r"\blacksquare",
+        r"\square",
+        r"\Box",
+        r"\qed",
+        r"\qedsymbol",
+        "■",
+        "□",
+        "∎",
+    }
+)
+
+
 @lru_cache(maxsize=20)
 def extract_latex(
     match: re.Match, latex_config: LatexExtractionConfig
@@ -511,6 +525,8 @@ def extract_latex(
             latex,
             config=config,
         )
+        if normalized_latex.strip() in QED_SYMBOLS:
+            continue
         latex_strs.append(normalized_latex)
 
         try:
@@ -624,6 +640,9 @@ def extract_target_from_pred(
         # Try to extract from each match, starting from rightmost
         for match, _, _, target_type in matches_with_pos:
             extracted_match, str_fallback = extract_match(match, target_type)
+
+            if extracted_match is None and not str_fallback:
+                continue
 
             match_found = True
             if str_fallback:
