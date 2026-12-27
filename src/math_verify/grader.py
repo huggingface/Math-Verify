@@ -23,6 +23,7 @@
 # Heavily inspired by https://github.com/QwenLM/Qwen2.5-Math and https://github.com/huggingface/lm-evaluation-harness
 import logging
 import re
+from functools import cache
 from itertools import product
 
 from latex2sympy2_extended import is_expr_of_only_symbols
@@ -232,8 +233,8 @@ def sympy_deep_compare_set_and_tuple(
     Returns:
         True if sets contain equal elements within precision, False otherwise
 
-    Note: in order to fully support finite sets, we should ideally do kartesian product comparison
-    but this is not implemented yet. We kinda hope sympy will order the elements.
+    For two finite sets, structural sort order is only a first guess. Equivalent
+    expressions can sort differently, e.g. after expanding a polynomial.
     """
 
     # This ensures it works for {1/3} and {0.333333}
@@ -254,10 +255,37 @@ def sympy_deep_compare_set_and_tuple(
             gold_args = gold.args
             pred_args = pred.args
 
-        return all(
-            sympy_expr_eq(a, b, float_rounding, numeric_precision)
-            for a, b in zip(gold_args, pred_args, strict=True)
-        )
+        if not isinstance(gold, SympyFiniteSet) or not isinstance(pred, SympyFiniteSet):
+            return all(
+                sympy_expr_eq(a, b, float_rounding, numeric_precision)
+                for a, b in zip(gold_args, pred_args, strict=True)
+            )
+
+        @cache
+        def matches(i, j):
+            return sympy_expr_eq(
+                gold_args[i], pred_args[j], float_rounding, numeric_precision
+            )
+
+        indices = range(len(gold_args))
+        if all(matches(i, i) for i in indices):
+            return True
+
+        # Find a one-to-one matching. A rounded value may match more than
+        # one prediction, so allow earlier assignments to be reconsidered.
+        assigned = {}
+
+        def assign(i, seen):
+            for j in indices:
+                if j in seen or not matches(i, j):
+                    continue
+                seen.add(j)
+                if j not in assigned or assign(assigned[j], seen):
+                    assigned[j] = i
+                    return True
+            return False
+
+        return all(assign(i, set()) for i in indices)
 
     return False
 
