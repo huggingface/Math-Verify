@@ -289,7 +289,7 @@ def make_latex_env_pattern(
     if context == "plain":
         simple_number = r"-?\d+(?:[.,]\d+)?"
         patterns.append(
-            rf"(?P<{prefix}latexFraction>-?\\frac{{{simple_number}}}{{{simple_number}}})"
+            rf"(?P<{prefix}latexFraction>-?\\[dt]?frac[ \t]*{{{simple_number}}}[ \t]*{{{simple_number}}})"
         )
 
     # Join patterns with | and wrap in parentheses
