@@ -23,6 +23,7 @@
 # Heavily inspired by https://github.com/QwenLM/Qwen2.5-Math and https://github.com/huggingface/lm-evaluation-harness
 import logging
 import re
+from collections.abc import Sequence
 from itertools import product
 
 from latex2sympy2_extended import is_expr_of_only_symbols
@@ -34,26 +35,27 @@ from sympy import (
     Eq,
     Float,
     GreaterThan,
+    Integer,
     Interval,
     LessThan,
     MatrixBase,
     MatrixExpr,
     Mul,
     Number,
-    Integer,
     Rational,
     Set,
     StrictGreaterThan,
     StrictLessThan,
     Symbol,
     Tuple,
+    UnevaluatedExpr,
+    Union,
     default_sort_key,
     nan,
     ordered,
     simplify,
     solve,
     zoo,
-    UnevaluatedExpr,
 )
 from sympy import FiniteSet as SympyFiniteSet
 from sympy.core.function import UndefinedFunction
@@ -145,14 +147,15 @@ def sympy_numeric_eq(
         a = safe_sympy_doit(a)
         b = safe_sympy_doit(b)
 
-        # If we have matrices and one of them is only made of floats, we can use the same logic as above
+        # Compare matrix entries via sympy_expr_eq so matrices combining rounded floats
+        # with symbolic expressions are handled consistently with sets/tuples.
         if (
-            isinstance(a, (MatrixBase))
-            and isinstance(b, (MatrixBase))
+            isinstance(a, MatrixBase)
+            and isinstance(b, MatrixBase)
             and a.shape == b.shape
         ):
             return all(
-                sympy_numeric_eq(a_elem, b_elem, float_rounding, numeric_precision)
+                sympy_expr_eq(a_elem, b_elem, float_rounding, numeric_precision)
                 for a_elem, b_elem in zip(a.flat(), b.flat(), strict=True)
             )
 
@@ -286,10 +289,10 @@ def sympy_compare_interval(
 def sympy_solve_and_compare(
     gold: Relational, pred: Relational, float_rounding: int, numeric_precision: int
 ) -> bool:
-    solved_gold = list(ordered(solve(gold, gold.free_symbols)))
-    solved_pred = list(ordered(solve(pred, pred.free_symbols)))
     # Equalities should return list of dicts of solutions
     if isinstance(gold, Eq) and isinstance(pred, Eq):
+        solved_gold = list(ordered(solve(gold, gold.free_symbols)))
+        solved_pred = list(ordered(solve(pred, pred.free_symbols)))
         return all(
             all(
                 g_k == p_k
@@ -298,11 +301,26 @@ def sympy_solve_and_compare(
                     sorted(g.items()), sorted(p.items()), strict=True
                 )
             )
-            for g, p in zip(ordered(solved_gold, keys=sort_key, default=False), ordered(solved_pred, keys=sort_key, default=False), strict=True)
+            for g, p in zip(
+                ordered(solved_gold, keys=sort_key, default=False),
+                ordered(solved_pred, keys=sort_key, default=False),
+                strict=True,
+            )
         )
     else:
-        return sympy_expr_eq(
-            solved_gold, solved_pred, float_rounding, numeric_precision
+        if isinstance(gold, Eq) or isinstance(pred, Eq):
+            return False
+        gold_unwrapped = unwrap_fcs(gold)
+        pred_unwrapped = unwrap_fcs(pred)
+        if (
+            len(gold_unwrapped.free_symbols) != 1
+            or gold_unwrapped.free_symbols != pred_unwrapped.free_symbols
+        ):
+            return False
+        gold_set = gold_unwrapped.as_set()
+        pred_set = pred_unwrapped.as_set()
+        return sympy_compare_sets(
+            gold_set, pred_set, float_rounding, numeric_precision
         )
 
 
@@ -386,6 +404,53 @@ def sympy_str_eq(a: Basic | MatrixBase, b: Basic | MatrixBase) -> bool:
     return False
 
 
+def _flatten_union_args(union_set: Union) -> list[Basic]:
+    items: list[Basic] = []
+    for arg in union_set.args:
+        if isinstance(arg, Union):
+            items.extend(_flatten_union_args(arg))
+        else:
+            items.append(arg)
+    return items
+
+
+def _match_unordered_one_to_one(
+    gold_items: Sequence[Basic],
+    pred_items: Sequence[Basic],
+    float_rounding: int,
+    numeric_precision: int,
+) -> bool:
+    """Return True iff there is a 1-to-1 bijection between gold_items and pred_items under sympy_expr_eq."""
+    if len(gold_items) != len(pred_items):
+        return False
+
+    n = len(gold_items)
+    match_pred: list[int] = [-1] * n
+    eq_cache: dict[tuple[int, int], bool] = {}
+
+    def is_match(i: int, j: int) -> bool:
+        key = (i, j)
+        if key not in eq_cache:
+            eq_cache[key] = sympy_expr_eq(
+                gold_items[i],
+                pred_items[j],
+                float_rounding,
+                numeric_precision,
+            )
+        return eq_cache[key]
+
+    def augment(i: int, visited: list[bool]) -> bool:
+        for j in range(n):
+            if not visited[j] and is_match(i, j):
+                visited[j] = True
+                if match_pred[j] == -1 or augment(match_pred[j], visited):
+                    match_pred[j] = i
+                    return True
+        return False
+
+    return all(augment(i, [False] * n) for i in range(n))
+
+
 def sympy_compare_sets(
     gold: Set | Basic | MatrixBase | Tuple,
     pred: Set | Basic | MatrixBase | Tuple,
@@ -424,6 +489,15 @@ def sympy_compare_sets(
             return True
     except Exception:
         pass
+
+    # For compound unions, match components 1-to-1 recursively
+    if isinstance(a_set, Union) and isinstance(b_set, Union):
+        return _match_unordered_one_to_one(
+            _flatten_union_args(a_set),
+            _flatten_union_args(b_set),
+            float_rounding,
+            numeric_precision,
+        )
 
     # For finite sets, compare elements
     if isinstance(a_set, (SympyFiniteSet, Tuple)) and isinstance(

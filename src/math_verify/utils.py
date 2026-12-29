@@ -48,23 +48,56 @@ def timeout(timeout_seconds: int | None = 10):  # noqa: C901
         return no_timeout_decorator
 
     if os.name == "posix":
-        # Unix-like approach: signal.alarm
+        # Unix-like approach: signal.setitimer(ITIMER_REAL)
         import signal
+        import time
+
+        unset = object()
 
         def decorator(func):
             def handler(signum, frame):
                 raise TimeoutException("Operation timed out!")
 
             def wrapper(*args, **kwargs):
-                old_handler = signal.getsignal(signal.SIGALRM)
-                signal.signal(signal.SIGALRM, handler)
-                signal.alarm(timeout_seconds)
+                old_handler = unset
+                prev_remaining = 0.0
+                prev_interval = 0.0
+                start_time = time.monotonic()
+                timer_armed = False
                 try:
+                    start_time = time.monotonic()
+                    prev_remaining, prev_interval = signal.getitimer(signal.ITIMER_REAL)
+                    old_handler = signal.signal(signal.SIGALRM, handler)
+                    effective_timeout = (
+                        min(float(timeout_seconds), prev_remaining)
+                        if prev_remaining > 0
+                        else float(timeout_seconds)
+                    )
+                    signal.setitimer(signal.ITIMER_REAL, effective_timeout)
+                    timer_armed = True
                     return func(*args, **kwargs)
                 finally:
-                    # Cancel the alarm and restore previous handler
-                    signal.alarm(0)
-                    signal.signal(signal.SIGALRM, old_handler)
+                    if old_handler is not unset:
+                        try:
+                            if timer_armed:
+                                signal.setitimer(signal.ITIMER_REAL, 0)
+                        finally:
+                            signal.signal(signal.SIGALRM, old_handler)
+                        if timer_armed and prev_remaining > 0:
+                            elapsed = time.monotonic() - start_time
+                            remaining = prev_remaining - elapsed
+                            if remaining > 0:
+                                signal.setitimer(
+                                    signal.ITIMER_REAL, remaining, prev_interval
+                                )
+                            else:
+                                if prev_interval > 0:
+                                    signal.setitimer(
+                                        signal.ITIMER_REAL,
+                                        prev_interval,
+                                        prev_interval,
+                                    )
+                                os.kill(os.getpid(), signal.SIGALRM)
 
             return wrapper
 

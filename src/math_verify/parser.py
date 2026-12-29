@@ -20,7 +20,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-from sympy.core.expr import UnevaluatedExpr
 import logging
 import re
 from dataclasses import dataclass, field, replace
@@ -31,9 +30,9 @@ from typing import Literal, Sequence
 import sympy
 from latex2sympy2_extended.latex2sympy2 import (
     NormalizationConfig,
+    convert_to_pct,
     latex2sympy,
     normalize_latex,
-    convert_to_pct,
 )
 from latex2sympy2_extended.sets import FiniteSet
 from sympy import Basic, MatrixBase, Number
@@ -422,13 +421,20 @@ def extract_expr(match: re.Match) -> tuple[str | sympy.Expr | None, str]:
     is_percentage = True if groups.get("percent", None) else False
 
     if integer or decimal:
-        # This makes sure we can convert numbers like 0001 to 1. Do note that this can convert 0 to '', so we assume an empty string was 0 and convert it back afterwards.
+        # This makes sure we can convert numbers like 0001 to 1 and -0001 to -1.
+        # Do note that this can convert 0 to '', so we assume an empty string was 0 and convert it back afterwards.
+        sign = ""
+        if integer.startswith("-"):
+            sign = "-"
+            integer = integer[1:]
         integer = integer.translate(str.maketrans("", "", ", ")).lstrip("0")
         if len(integer) == 0:
             integer = "0"
+            if not decimal:
+                sign = ""
 
         decimal = decimal.replace(",", ".")
-        number_str = f"{integer}{decimal}"
+        number_str = f"{sign}{integer}{decimal}"
         number = Number(number_str)
 
         if is_percentage:
