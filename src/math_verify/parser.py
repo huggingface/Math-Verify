@@ -304,10 +304,11 @@ def lazy_latex_regex(
 ) -> list[tuple[re.Pattern[str], int]]:
     # Pattern for multiple latex environments connected by and/or (also considering oxford comma)
     # Create patterns for up to 5 connected expressions
+    separator = r"(?:,(?:\s*(?:and|or))?|and|or)"
     first_latex_group = make_latex_env_pattern("first_")
     next_groups = "".join(
         [
-            rf"(?:\s*(?:,?and|,?or|,)\s*{make_latex_env_pattern(f'next{i}_')})?"
+            rf"(?:\s*{separator}\s*{make_latex_env_pattern(f'next{i}_')})?"
             for i in range(1, 6)
         ]
     )
@@ -342,7 +343,7 @@ def lazy_latex_regex(
         latex_re_boxed = make_latex_env_pattern(prefix="first_", context="boxed")
         next_groups = "".join(
             [
-                rf"\s*(?:\s*(?:,?and|,?or|,)\s*{make_latex_env_pattern(f'next{i}_', context='boxed')})?"
+                rf"\s*(?:\s*{separator}\s*{make_latex_env_pattern(f'next{i}_', context='boxed')})?"
                 for i in range(1, 6)
             ]
         )
